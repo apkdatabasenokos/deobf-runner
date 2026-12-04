@@ -29,6 +29,7 @@ jobs:
         run: |
           mkdir -p out
           echo "deobf run $(date -u +%FT%TZ)" > out/run.log
+          date +%s > "$RUNNER_TEMP/t0"
 
       - name: Add 8 GB extra swap
         continue-on-error: true
@@ -41,7 +42,15 @@ jobs:
             free -m
           } 2>&1 | tee -a out/run.log
 
+      - name: Cache modules
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-${{ runner.os }}-node20-${{ hashFiles('package.json') }}
+
       - name: Install dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           echo "[setup] npm install" | tee -a out/run.log
           npm install --no-audit --no-fund --legacy-peer-deps 2>&1 | tail -n 30 | tee -a out/run.log
@@ -74,7 +83,12 @@ jobs:
           fi
           echo "[setup] entry: $ENTRY" | tee -a out/run.log
           cd "$(dirname "$ENTRY")"
-          node --max-old-space-size=$HEAP generic_deob.js "$GITHUB_WORKSPACE/$FILE" "$GITHUB_WORKSPACE/out/$NAME.deob.js" 2>&1 | tee -a "$GITHUB_WORKSPACE/out/run.log"
+          T1=$(date +%s)
+          echo "[time] setup=$(( T1 - $(cat "$RUNNER_TEMP/t0") ))s" | tee -a "$GITHUB_WORKSPACE/out/run.log"
+          RC=0
+          node --max-old-space-size=$HEAP generic_deob.js "$GITHUB_WORKSPACE/$FILE" "$GITHUB_WORKSPACE/out/$NAME.deob.js" 2>&1 | tee -a "$GITHUB_WORKSPACE/out/run.log" || RC=$?
+          echo "[time] deobf=$(( $(date +%s) - T1 ))s" | tee -a "$GITHUB_WORKSPACE/out/run.log"
+          exit $RC
 
       - name: Upload result
         if: always()
