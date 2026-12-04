@@ -67,7 +67,13 @@ jobs:
           if [ "$HEAP" -gt 28000 ]; then HEAP=28000; fi
           echo "[setup] RAM=${RAM_MB}MB SWAP=${SWAP_MB}MB HEAP=${HEAP}MB" | tee -a out/run.log
           export SEREN_HEAP_MB=$HEAP
-          cd seren
+          ENTRY=$(find "$GITHUB_WORKSPACE/seren" -name generic_deob.js | head -n 1)
+          if [ -z "$ENTRY" ]; then
+            echo "[error] seren.zip isi: $(ls "$GITHUB_WORKSPACE/seren" 2>&1 | head -n 4 | tr '\n' ' ') | zip: $(ls -l "$GITHUB_WORKSPACE/seren.zip" 2>&1 | awk '{print $5}')B" | tee -a out/run.log
+            exit 1
+          fi
+          echo "[setup] entry: $ENTRY" | tee -a out/run.log
+          cd "$(dirname "$ENTRY")"
           node --max-old-space-size=$HEAP generic_deob.js "$GITHUB_WORKSPACE/$FILE" "$GITHUB_WORKSPACE/out/$NAME.deob.js" 2>&1 | tee -a "$GITHUB_WORKSPACE/out/run.log"
 
       - name: Upload result
