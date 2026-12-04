@@ -19,16 +19,16 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Prepare log
-        run: |
-          mkdir -p out
-          echo "deobf run $(date -u +%FT%TZ)" > out/run.log
-
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Prepare log
+        run: |
+          mkdir -p out
+          echo "deobf run $(date -u +%FT%TZ)" > out/run.log
 
       - name: Add 8 GB extra swap
         continue-on-error: true
