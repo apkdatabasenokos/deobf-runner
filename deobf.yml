@@ -1,0 +1,46 @@
+name: deobf
+run-name: deobf ${{ inputs.file || 'manual' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: 'Path fail .js dalam repo (kosong = semua .js di root)'
+        required: false
+        default: ''
+
+jobs:
+  deobf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      SEREN_HEAP_MB: '12000'
+      INPUT_FILE: ${{ inputs.file }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install
+        run: |
+          mkdir -p lib && unzip -q seren.zip -d lib
+          npm install --no-audit --no-fund
+      - name: Deobf
+        run: |
+          mkdir -p output
+          shopt -s nullglob
+          if [ -n "$INPUT_FILE" ]; then files=("$INPUT_FILE"); else files=(*.js); fi
+          if [ ${#files[@]} -eq 0 ]; then echo "Tiada fail .js"; exit 1; fi
+          for f in "${files[@]}"; do
+            name=$(basename "$f" .js)
+            echo "=== $f ==="
+            (cd lib/seren && NODE_PATH="$GITHUB_WORKSPACE/node_modules" \
+              node --max-old-space-size=$SEREN_HEAP_MB generic_deob.js \
+              "$GITHUB_WORKSPACE/$f" "$GITHUB_WORKSPACE/output/${name}.deob.js") 2>&1 | tee "output/${name}.log" || true
+          done
+          ls -la output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deobf-output
+          path: output/
